@@ -1,0 +1,82 @@
+{
+  "SW Instant": {
+    "kind": "effect",
+    "uid": "IN01",
+    "keep": [
+      "Mode",
+      "Interval",
+      "Speed",
+      "Border",
+      "Mix",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Fresh Colour",
+        "params": {
+          "Film": "Colour",
+          "Exposure": 0.5,
+          "Temperature": 0.625,
+          "Expired": 0,
+          "Spread": "Full",
+          "Dirty Roller": 0
+        }
+      },
+      {
+        "name": "Cold Room",
+        "params": {
+          "Film": "Colour",
+          "Exposure": 0.5,
+          "Temperature": 0.3125,
+          "Expired": 0,
+          "Spread": "Full",
+          "Dirty Roller": 0
+        }
+      },
+      {
+        "name": "Hot Day",
+        "params": {
+          "Film": "Colour",
+          "Exposure": 0.5,
+          "Temperature": 0.9375,
+          "Expired": 0,
+          "Spread": "Full",
+          "Dirty Roller": 0
+        }
+      },
+      {
+        "name": "Black and White",
+        "params": {
+          "Film": "Black & White",
+          "Exposure": 0.5,
+          "Temperature": 0.625,
+          "Expired": 0,
+          "Spread": "Full",
+          "Dirty Roller": 0
+        }
+      },
+      {
+        "name": "Vintage",
+        "params": {
+          "Film": "Vintage",
+          "Exposure": 0.5,
+          "Temperature": 0.625,
+          "Expired": 0,
+          "Spread": "Full",
+          "Dirty Roller": 0
+        }
+      },
+      {
+        "name": "Expired Pack",
+        "params": {
+          "Film": "Colour",
+          "Exposure": 0.5,
+          "Temperature": 0.625,
+          "Expired": 0.8,
+          "Spread": "Short",
+          "Dirty Roller": 0
+        }
+      }
+    ]
+  }
+}

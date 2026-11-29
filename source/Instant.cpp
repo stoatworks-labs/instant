@@ -1,7 +1,10 @@
 #include "Instant.h"
 
+#include "ArenaPresets.h"
+
 #include "Controls.h"
 #include "Diag.h"
+#include "GLState.h"
 #include "Model.h"
 #include "Shaders.h"
 
@@ -58,6 +61,18 @@ std::string glStringOrUnknown( GLenum name )
 } // namespace
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	instant::diag::init();
+	instant::diag::info( message );
+}
+} // namespace
+
 Instant::Instant()
 {
 	SetMinInputs( 1 );
@@ -138,12 +153,26 @@ Instant::Instant()
 
 	FFGLLog::LogToHost( "Created Instant effect" );
 
-	diag::init();
+	//No diag::init() here: a constructor must take microseconds and touch no
+	//disk. Arena 7.29 deinitialises one plugin on another thread while it
+	//constructs the next, and the SDK's prototype is deleted mid-instantiateGL
+	//when a constructor is slow; this one used to fork a shell for
+	//`mkdir -p` and append to the log. The log is opened at InitGL.
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------
 FFResult Instant::InitGL( const FFGLViewportStruct* vp )
 {
+	//The host's GL state, given back: compiling through ffglex and building
+	//the quad reset the program, the vertex array and the array buffer to 0.
+	//See GLState.h.
+	const HostGLState hostState;
+
+	diag::init();
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR )
 	            + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
@@ -191,6 +220,10 @@ FFResult Instant::InitGL( const FFGLViewportStruct* vp )
 	age       = 0.0;
 	current   = 0;
 	lastWidth = lastHeight = 0;
+	//The first draw on a fresh context is never a repeat: there is nothing
+	//on it to repeat, and in Continuous mode a repeat would not take.
+	lastRawTime = -1.0;
+	repeatRun   = 0;
 
 	diag::info( "initialised" );
 
@@ -205,12 +238,17 @@ FFResult Instant::SetTime( double time )
 	return CFFGLPlugin::SetTime( time );
 }
 
-//The unit voting is readout's, unchanged: the ratio of the host's clock
-//delta to a steady clock's names the unit outright, and nothing plausible
-//sits between 1 and 1000.
+//The unit voting is readout's: the ratio of the host's clock delta to a
+//steady clock's names the unit outright, and nothing plausible sits between
+//1 and 1000. Two things on top, both the fleet's: a repeat draw holds the
+//clock, and the frame the unit is settled on hands over without a step
+//across the two clocks.
 double Instant::nowSeconds()
 {
-	const double wallNow = wallSeconds();
+	repeatDraw = false;
+	handover   = false;
+
+	const double wallNow = wallOverride >= 0.0 ? wallOverride : wallSeconds();
 	if( wallStart < 0.0 )
 		wallStart = wallNow;
 
@@ -218,6 +256,31 @@ double Instant::nowSeconds()
 		return wallNow - wallStart;
 
 	const double raw = hostTime;
+
+	//A repeat: the host drawing an instant it has already drawn (Resolume's
+	//preview, output and thumbnails, SetTime repeating the same time). The
+	//clock holds, and the vote's last readings stay where the instant's
+	//first draw left them. Until the unit was voted the clock ran on the
+	//wall, which moves between the draws of one instant: the preview and the
+	//output of one instant were printed at different ages. In raw units until
+	//the unit is known (a repeat is exactly 0 in either). More than
+	//kMaxRepeats in a row is a host clock that has stopped, and every call
+	//counts again.
+	if( lastRawTime >= 0.0 && lastNow >= 0.0 )
+	{
+		const double moved = ( raw - lastRawTime ) * ( clockScale != 0.0 ? clockScale : 1.0 );
+		if( moved >= 0.0 && moved < kRepeatSeconds )
+		{
+			if( repeatRun < kMaxRepeats )
+			{
+				++repeatRun;
+				repeatDraw = true;
+				return lastNow;
+			}
+		}
+		else
+			repeatRun = 0;
+	}
 
 	if( clockScale == 0.0 && lastRawTime >= 0.0 && lastWallTime >= 0.0 )
 	{
@@ -234,7 +297,11 @@ double Instant::nowSeconds()
 				++millisVotes;
 
 			if( secondsVotes >= kClockVotes || millisVotes >= kClockVotes )
-				clockScale = millisVotes > secondsVotes ? 0.001 : 1.0;
+			{
+				clockScale   = millisVotes > secondsVotes ? 0.001 : 1.0;
+				handover     = true;
+				handoverStep = hostDelta * clockScale;
+			}
 		}
 	}
 	lastRawTime  = raw;
@@ -242,7 +309,9 @@ double Instant::nowSeconds()
 
 	//Until the unit is settled, run on the real clock rather than assume one:
 	//wrong in origin but right in rate, where assuming seconds would be a
-	//thousand times fast on Resolume.
+	//thousand times fast on Resolume. The frame that settles it returns the
+	//host's time; ProcessOpenGL carries the wall-clock times across (see
+	//`handover`).
 	return clockScale != 0.0 ? raw * clockScale : wallNow - wallStart;
 }
 
@@ -294,13 +363,15 @@ FFResult Instant::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	if( input.Width == 0 || input.Height == 0 )
 		return FF_FAIL;
 
+	//The host's GL state, given back on every way out. See GLState.h.
+	const HostGLState hostState;
+
 	const int width  = static_cast< int >( input.Width );
 	const int height = static_cast< int >( input.Height );
 
 	//The host's viewport, read before anything of ours changes it.
 	//ScopedFBOBinding restores the framebuffer binding and only that.
-	GLint hostViewport[ 4 ] = { 0, 0, 0, 0 };
-	glGetIntegerv( GL_VIEWPORT, hostViewport );
+	GLint hostViewport[ 4 ] = { hostState.viewport[ 0 ], hostState.viewport[ 1 ], hostState.viewport[ 2 ], hostState.viewport[ 3 ] };
 	if( hostViewport[ 2 ] <= 0 || hostViewport[ 3 ] <= 0 )
 	{
 		hostViewport[ 2 ] = width;
@@ -314,12 +385,32 @@ FFResult Instant::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	// as floats, both relative to the take.
 	//---------------------------------------------------------------------
 	const double now = nowSeconds();
-	double dt        = model::kNominalFrame;
+	//A repeat draw moves nothing -- no development, no take, no interval --
+	//and shows the print as the instant's first draw left it.
+	const bool advance = !repeatDraw;
+	if( handover && lastNow >= 0.0 )
+	{
+		//The unit was settled on this frame: from here the clock is the
+		//host's, and its origin is anything (about a day, on Resolume). A
+		//step taken ACROSS the two clocks hit the 0.25 s clamp -- a quarter
+		//of a second of development, 16 film-seconds at 64x, in one frame --
+		//and in Continuous mode read as an Interval passed, taking a second
+		//print a few frames after the first. Everything held in wall-clock
+		//seconds moves across instead, and this frame's step is the host's
+		//own, which the vote has just measured.
+		const double step  = handoverStep >= 0.0 && handoverStep <= model::kMaxFrameDelta ? handoverStep : model::kNominalFrame;
+		const double shift = now - ( lastNow + step );
+		lastNow += shift;
+		lastTake += shift;
+	}
+	double dt = model::kNominalFrame;
 	if( lastNow >= 0.0 )
 		dt = std::clamp( now - lastNow, 0.0, model::kMaxFrameDelta );
+	if( !advance )
+		dt = 0.0;
 	lastNow = now;
 
-	if( ++clockFrames == 60 )
+	if( advance && ++clockFrames == 60 )
 		diag::info( "host clock at frame 60: raw=" + std::to_string( hostTime ) + " scale=" + std::to_string( clockScale )
 		            + " seconds=" + std::to_string( now ) );
 
@@ -344,12 +435,18 @@ FFResult Instant::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	// the first one the plugin is a viewfinder. A host clock that runs
 	// backwards (a restart) restarts the interval and keeps the print.
 	//---------------------------------------------------------------------
-	if( now < lastTake - kSlack )
-		lastTake = now;
-	bool take = takePending;
-	if( mode == controls::kModeContinuous && ( !hasPrint || now - lastTake >= interval - kSlack ) )
-		take = true;
-	takePending = false;
+	//On a repeat draw none of it: a press lands on the next instant, so every
+	//draw of one instant shows the same print.
+	bool take = false;
+	if( advance )
+	{
+		if( now < lastTake - kSlack )
+			lastTake = now;
+		take = takePending;
+		if( mode == controls::kModeContinuous && ( !hasPrint || now - lastTake >= interval - kSlack ) )
+			take = true;
+		takePending = false;
+	}
 
 	double ageStart = age;
 	double dAge     = 0.0;
@@ -360,7 +457,7 @@ FFResult Instant::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 		age = ageStart = 0.0;
 		++takes;
 	}
-	else if( hasPrint )
+	else if( hasPrint && advance )
 	{
 		dAge = dt * speed;
 		age += dAge;
@@ -557,6 +654,9 @@ FFResult Instant::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 //---------------------------------------------------------------------------
 FFResult Instant::DeInitGL()
 {
+	//The host's GL state, given back on unload as on load. See GLState.h.
+	const HostGLState hostState;
+
 	captureShader.FreeGLResources();
 	meterShader.FreeGLResources();
 	developShader.FreeGLResources();
@@ -634,6 +734,11 @@ FFResult Instant::SetTextParameter( unsigned int index, const char* value )
 void Instant::SetClockScaleForTest( double scale )
 {
 	clockScale = scale;
+}
+
+void Instant::SetWallClockForTest( double seconds )
+{
+	wallOverride = seconds;
 }
 
 void Instant::SetPerturbForTest( int bits )

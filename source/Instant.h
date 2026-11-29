@@ -54,6 +54,18 @@ public:
 	/// voting to infer one.
 	void SetClockScaleForTest( double scale );
 
+	/// Clock test hook: the wall clock's reading in seconds, for a harness
+	/// that sends Resolume's milliseconds and leaves the unit to the vote
+	/// (the vote measures the host's steps against the wall's). Negative,
+	/// the default, is the real steady clock.
+	void SetWallClockForTest( double seconds );
+
+	/// The unit the clock settled on: 0 while undecided, then 1 or 0.001.
+	double ClockScaleForTest() const
+	{
+		return clockScale;
+	}
+
 	/// Negative-control hooks, a bitmask of `model::Perturb`. Always 0 in
 	/// the plugin; each bit perturbs the model so a check can be shown to fail.
 	void SetPerturbForTest( int bits );
@@ -140,12 +152,32 @@ private:
 	bool hostTimeSeen   = false;
 	double clockScale   = 0.0;///< 0 until decided; then 1.0 or 0.001
 	double wallStart    = -1.0;
+	double wallOverride = -1.0;///< test hook; < 0 reads the steady clock
 	double lastWallTime = -1.0;
-	double lastRawTime  = -1.0;
+	double lastRawTime  = -1.0;///< raw host time of the last draw that counted
 	int secondsVotes    = 0;
 	int millisVotes     = 0;
 	double lastNow      = -1.0;
 	int clockFrames     = 0;
+
+	/// Repeat draws: Resolume draws each instant more than once (the
+	/// preview, the output, the thumbnails) with SetTime repeating the same
+	/// time. A draw whose host time moved by less than kRepeatSeconds is a
+	/// repeat while there have been no more than kMaxRepeats in a row: it
+	/// shows the print as it is and moves nothing. More than that is a
+	/// stopped clock, and every call counts again.
+	static constexpr double kRepeatSeconds = 0.0005;
+	static constexpr int kMaxRepeats       = 8;
+	int repeatRun   = 0;
+	bool repeatDraw = false;///< set by nowSeconds for this draw
+
+	/// Set by nowSeconds on the frame the unit is settled: the host's own
+	/// step on that frame, which the vote has just measured. ProcessOpenGL
+	/// moves everything held in wall-clock seconds across to the host's
+	/// clock with it, so the hand-over is one ordinary frame rather than a
+	/// step across two clocks.
+	bool handover     = false;
+	double handoverStep = 0.0;
 
 	int perturb = 0;
 	int probe   = 0;

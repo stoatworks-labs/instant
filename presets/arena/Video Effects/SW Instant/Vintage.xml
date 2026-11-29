@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Vintage" uniqueId="IN01" className="SW Instant">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Instant" type="DryWetEffect" uniqueTypeId="IN01" uniqueId="6063927982523" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Instant" type="FFGLEffect" uniqueTypeId="IN01" uniqueId="9056919800468" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamChoice name="Film" T="FLOAT" default="0" value="2" storeChoices="0"/>
+        <ParamRange name="Temperature" T="DOUBLE" default="0.625" value="0.625">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Expired" T="DOUBLE" default="0" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Exposure" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Spread" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Dirty Roller" T="DOUBLE" default="0" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="IN01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>

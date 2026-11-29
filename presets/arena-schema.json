@@ -1,0 +1,93 @@
+{
+  "SW Instant": {
+    "uid": "IN01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Film",
+        "type": "choice",
+        "options": [
+          "Colour",
+          "Black & White",
+          "Vintage"
+        ],
+        "default": "Colour",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Temperature",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.625
+      },
+      {
+        "name": "Expired",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Mode",
+        "type": "kept"
+      },
+      {
+        "name": "Interval",
+        "type": "kept"
+      },
+      {
+        "name": "Exposure",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Spread",
+        "type": "choice",
+        "options": [
+          "Full",
+          "Short",
+          "Uneven"
+        ],
+        "default": "Full",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Dirty Roller",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Speed",
+        "type": "kept"
+      },
+      {
+        "name": "Border",
+        "type": "kept"
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      }
+    ]
+  }
+}

@@ -43,8 +43,23 @@
 #                                resize keeps it
 #                   --meter      two levels print alike; past the range, darker
 #                   --negative   every one of those FAILS on a perturbed model
+#                   --repeats    every instant drawn 3 times is the print drawn
+#                                once, and a Take exposes once; a stopped clock
+#                   --handover   the frame the voted host clock takes over is one
+#                                ordinary frame: no extra take, no age jump
+#                   --alpha      a premultiplied soft edge exposes its coverage
+#                                of light; Mix 0 is the input; no colour outside
+#                   --glstate    the host's GL state survives InitGL, every draw
+#                                and DeInitGL, on a clean host and a dirty one
+#                 and the first eight again at 320x180 the way Resolume drives
+#                 it: SetTime in milliseconds from 88113.55 s, the unit voted,
+#                 and every instant drawn three times (--host-clock ms --repeat 3).
+#   construct     the first constructor takes microseconds and touches no disk:
+#                 the log folder is made by InitGL, with mkdir(2), not a shell.
 #   pipe          the fleet's frame contract, plus what a closed stdout, an
-#                 unknown cue, a stepped option and an event cue do.
+#                 unknown cue, a stepped option and an event cue do, and the
+#                 same take drawn once and three times per instant on
+#                 Resolume's millisecond clock, byte for byte.
 #   sweep         does every control change the picture. A GLSL uniform whose
 #                 name does not match the C++ is ignored without a word.
 #   bench         the render cost and the state held, for the record.
@@ -183,7 +198,7 @@ rm -rf "$dir"
 
 for size in 320x180 1280x720; do
 	step "physics at $size"
-	for check in develop order arrhenius cast front roller take meter negative; do
+	for check in develop order arrhenius cast front roller take meter negative repeats handover alpha glstate; do
 		if out=$("$INTEST" --$check --size $size 2>&1); then
 			pass "intest --$check: $( printf '%s\n' "$out" | grep -v '^$' | tail -1 )"
 		else
@@ -198,7 +213,7 @@ done
 # resize check failed CI by one ulp), so a check that asserts exactness on this
 # Mac's GPU is found here before CI finds it.
 step "physics at 320x180 on the software renderer (CI's)"
-for check in develop order arrhenius cast front roller take meter negative; do
+for check in develop order arrhenius cast front roller take meter negative repeats handover alpha glstate; do
 	if out=$(INTEST_RENDERER=software "$INTEST" --$check --size 320x180 2>&1); then
 		pass "intest --$check (software): $( printf '%s\n' "$out" | grep -v '^$' | tail -1 )"
 	else
@@ -206,6 +221,30 @@ for check in develop order arrhenius cast front roller take meter negative; do
 		printf '%s\n' "$out" | sed 's/^/      /'
 	fi
 done
+
+# The physics again, driven the way Resolume drives it: SetTime in milliseconds
+# from where Arena's clock stood (88113.55 s), the unit decided by the plugin's
+# own vote, and every instant drawn three times (preview, output, thumbnail).
+# Each check's numbers must hold as they do on the harness's declared seconds.
+step "physics at 320x180 on Resolume's clock (ms, voted, every instant drawn 3 times)"
+for check in develop order arrhenius cast front roller take meter; do
+	if out=$("$INTEST" --$check --size 320x180 --host-clock ms --repeat 3 2>&1); then
+		pass "intest --$check (ms, 3x): $( printf '%s\n' "$out" | grep -v '^$' | tail -1 )"
+	else
+		fail "intest --$check on Resolume's clock -- run: $INTEST --$check --size 320x180 --host-clock ms --repeat 3"
+		printf '%s\n' "$out" | sed 's/^/      /'
+	fi
+done
+
+# Alone, in its own process: it times the FIRST constructor, which nothing else
+# may have run before it.
+step "construct"
+if out=$("$INTEST" --construct 2>&1); then
+	pass "intest --construct: $( printf '%s\n' "$out" | grep -v '^$' | tail -1 )"
+else
+	fail "intest --construct"
+	printf '%s\n' "$out" | sed 's/^/      /'
+fi
 
 step "names"
 if out=$("$INTEST" --names 2>&1); then
@@ -298,7 +337,29 @@ then
 else
 	fail "an event cue did not fire where it should"
 fi
-rm -f "$raw" "$cues" "$out"
+# Resolume draws every instant two or more times at one SetTime, in
+# milliseconds. A print developed per CALL rather than per second of film comes
+# up three times fast, and the preview and output disagree. A moving clip, the
+# defaults (Continuous, which takes on its first frame), 30 frames: drawn once
+# and three times per instant must be the same bytes.
+python3 -c "
+import sys
+w, h = $W, $H
+out = bytearray()
+for f in range(30):
+    for y in range(h):
+        for x in range(w):
+            out += bytes([(x * 4 + f * 3) % 256, (y * 7 + f) % 256, (x + y + f * 5) % 256, 255])
+sys.stdout.buffer.write(out)" > "$raw"
+once=$( mktemp ); thrice=$( mktemp )
+"$INTEST" --pipe --size ${W}x${H} --host-clock ms < "$raw" > "$once" 2>/dev/null
+"$INTEST" --pipe --size ${W}x${H} --host-clock ms --repeat 3 < "$raw" > "$thrice" 2>/dev/null
+if [ "$( wc -c < "$once" | tr -d ' ' )" = "$(( frame * 30 ))" ] && cmp -s "$once" "$thrice"; then
+	pass "every instant drawn 3 times on Resolume's ms clock is byte for byte the instant drawn once"
+else
+	fail "drawn 3 times is not drawn once ($( cmp -l "$once" "$thrice" 2>/dev/null | wc -l | tr -d ' ' ) bytes differ) -- see the repeat guard in Instant::nowSeconds"
+fi
+rm -f "$raw" "$cues" "$out" "$once" "$thrice"
 
 step "sweep"
 if out=$(python3 tools/sweep.py --binary "$INTEST" 2>/dev/null); then
@@ -372,6 +433,22 @@ if [ "$(uname)" = "Darwin" ] && [ -d "$BUNDLE" ]; then
 	else
 		printf '   skipped: oxbow not built at %s\n' "$OXBOW"
 	fi
+fi
+
+# ---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+# ---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	pass "presets/arena/**.xml agrees with presets/arena.json"
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
 fi
 
 printf '\n'

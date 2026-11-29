@@ -34,7 +34,11 @@
 namespace instant::diag
 {
 
-/// Open the log file and record the plugin build, once per process.
+/// Open the log file and record the plugin build, once per process. Called
+/// from InitGL, never from the constructor: a constructor must take
+/// microseconds and touch no disk (Arena 7.29 deinitialises one plugin on
+/// another thread while it constructs the next). Every line before it is
+/// dropped; nothing logs before InitGL.
 void init();
 
 void info( const std::string& message );

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 
 project(Instant
-    VERSION 0.1.1
+    VERSION 0.1.2
     LANGUAGES CXX
 )
 
@@ -79,12 +79,21 @@ add_library(instant_core OBJECT
     source/Shaders.cpp
     source/Instant.h
     source/Instant.cpp
+    source/ArenaPresets.h
+    source/ArenaPresets.cpp
 )
 
 target_include_directories(instant_core PUBLIC source)
 target_link_libraries(instant_core PUBLIC ffgl::sdk)
 target_compile_definitions(instant_core PUBLIC INSTANT_VERSION="${PROJECT_VERSION}")
 set_target_properties(instant_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Arena-native presets (presets/arena/**.xml, built by arena_presets.py),
+# written into Resolume's preset folder on first load under a ledger keyed by
+# IN01. See source/ArenaPresets.h.
+# Anywhere but Resolume it writes nothing.
+include(cmake/ArenaPresets.cmake)
+arena_presets_embed(instant_core "${CMAKE_CURRENT_SOURCE_DIR}/presets/arena" IN01)
 
 find_package(Threads REQUIRED)
 target_link_libraries(instant_core PUBLIC Threads::Threads)

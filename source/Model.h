@@ -7,7 +7,9 @@
 
 	**Exposure.** The clip's frame at the Take, sRGB-decoded to linear and
 	premultiplied onto black by its alpha (the film sees no light where the
-	clip is transparent), times the gain the camera's meter chose (below),
+	clip is transparent; the host hands an effect its frame premultiplied,
+	so the capture divides by alpha before it decodes), times the gain the
+	camera's meter chose (below),
 	times 2^Exposure stops. Per channel, x = log10 H.
 	Colour stocks expose three layers (red-, green-, blue-sensitive, which
 	release cyan, magenta and yellow dye developers); the black-and-white

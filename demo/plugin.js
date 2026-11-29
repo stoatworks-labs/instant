@@ -257,8 +257,14 @@ out vec4 fragColor;
 void main()
 {
 	vec4 c = texelFetch( InputTexture, ivec2( gl_FragCoord.xy ), 0 );
-	//The film sees light, and a transparent pixel sent none.
-	fragColor = vec4( srgbDecode( c.rgb ) * clamp( c.a, 0.0, 1.0 ), 1.0 );
+	//The film sees light, and a transparent pixel sent none: the straight
+	//colour, decoded, times the pixel's coverage. The host's frame is
+	//PREMULTIPLIED (an effect's input, in Resolume), so the straight colour
+	//is c.rgb / a; decoding c.rgb and multiplying by alpha again counted a
+	//soft edge's alpha twice. Exact for an opaque pixel.
+	float a       = clamp( c.a, 0.0, 1.0 );
+	vec3 straight = a > 0.0 ? c.rgb / a : vec3( 0.0 );
+	fragColor     = vec4( srgbDecode( straight ) * a, 1.0 );
 }
 `;
 
