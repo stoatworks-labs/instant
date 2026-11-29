@@ -1,10 +1,12 @@
 # instant
 
 > **AI-assisted project.** This codebase was created with [Claude](https://claude.com/claude-code)
-> (Anthropic), directed and reviewed by a human author. It's **never been loaded into
-> Resolume on macOS**. On the Mac it's been loaded by
-> [oxbow](https://github.com/stoatworks-labs/oxbow), which is a real FFGL host but isn't
-> Resolume, and on Windows it loads and renders in Resolume Arena on software rendering.
+> (Anthropic), directed and reviewed by a human author. In Resolume on macOS it's only been
+> driven through Arena's REST API: v0.1.2 loads in Arena 7.29, and its six presets are listed,
+> recalled exactly and drawn there as stills on a test picture, never watched moving. On the
+> Mac it's also been loaded by [oxbow](https://github.com/stoatworks-labs/oxbow), which is a
+> real FFGL host but isn't Resolume. On Windows v0.1.1 loads and renders in Resolume Arena on
+> software rendering; v0.1.2 on Windows: WINDOWS_PENDING.
 > Everything else is measured by an offline harness that drives the real plugin class in a
 > headless GL context on a synthetic clock and reads each claim back out of the picture,
 > with nine negative controls to prove each check can fail. The details are under
@@ -129,19 +131,89 @@ real print, ten minutes to the stop, so bring a flask. In Take mode the plugin s
 clip until you press Take. Outside the print the output is transparent, so a print
 floats over the layer below; set Border to 0 for the process full-frame.
 
+## Presets in Resolume's preset menu
+
+From v0.1.2, Resolume's own preset menu (the dropdown at the top of the effect's panel)
+has six presets for SW Instant. Instant has no Preset control, so all six are
+Arena-only. Each sets all six look controls, Film, Exposure, Temperature, Expired,
+Spread and Dirty Roller, so recalling one replaces the last one's look completely:
+
+- **Fresh Colour**: the default look. Colour film at 24 °C, fresh, Exposure 0, a full
+  spread, a clean roller. Pick it to get back to the out-of-the-box print.
+- **Cold Room**: the same at 14 °C. Development stops short: a paler print with a mild
+  green cast, and it takes longer to stop.
+- **Hot Day**: the same at 34 °C. Development finishes sooner, slightly warm.
+- **Black and White**: Black & White film, otherwise the default look. It's called
+  "Black and White" because an ampersand can't go in the name of Arena's preset file;
+  it sets Film to Black & White.
+- **Vintage**: Vintage film, otherwise the default look: slower dyes, a warm base
+  stain, an older, paler print.
+- **Expired Pack**: colour film, Expired 0.8 and a Short spread: the paste falls short,
+  so the top corners stay dark, and the dyes fade towards pink.
+
+`presets/arena.json` has the exact names and values; the
+[user guide](docs/USER-GUIDE.md) says what each control does.
+
+They leave Mode, Interval and Speed (your show's timing), Border (your framing), Mix
+and Arena's own Opacity alone. Take is a momentary button, so no preset presses it: a
+preset changes the look, it doesn't take a print. (The controls stay live after a
+take, so the print on screen changes too, except that Temperature only acts while a
+print develops.) Speed, Temperature and Interval together decide whether a Continuous
+print finishes before the next replaces it: at 64x and the default 16 s Interval, film
+colder than about 12.8 °C (Temperature below 0.275) doesn't stop in time. Cold Room, at
+14 °C, stops at 15.1 s.
+
+There's nothing to install: the first time Arena or Avenue loads Instant, it writes
+them into `Documents/Resolume Arena/Presets/Video Effects/SW Instant/` (Avenue's own
+folders in Avenue) before Resolume reads that folder. Loaded anywhere but Resolume, it
+writes nothing. Instant only replaces a preset it wrote and you haven't changed: edit
+one and yours stays, delete one and it stays gone. Delete the `SW Instant` folder to
+get them all back, or set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ## Status
 
-**v0.1.1, released 25 September 2026, and still early days.** v0.1.1 turns the cold
-print's cast from cyan to green, as the manufacturer describes it, by giving each dye
-layer its own activation energy. v0.1.0 came out the same day. There's a
-[user guide](https://stoatworks-labs.com/software/instant/guide/)
+**v0.1.2, and still early days.** v0.1.0 and v0.1.1 came out on 25 September 2026;
+v0.1.1 turned the cold print's cast from cyan to green, as the manufacturer describes
+it, by giving each dye layer its own activation energy. v0.1.2 adds the presets above,
+and:
+
+- In Resolume a print no longer jumps ahead about 15 film-seconds a few frames after
+  the effect loads, and Continuous mode no longer takes a second print a few frames
+  after the first. On the frame Instant works out which unit Resolume's clock counts
+  in, its step ran across its own wall clock and Resolume's and hit the quarter-second
+  clamp; it now carries its held times across by Resolume's own step.
+- The preview, the output and the thumbnails always show the same print, and one press
+  of Take exposes exactly once, however many times Resolume draws a frame. A draw of a
+  moment already drawn holds the clock: no development, no take, no interval. A press
+  while Resolume's clock is stopped waits up to eight draws.
+- Soft and half-transparent edges of keyed clips no longer print too dark, and no
+  longer throw the camera's meter off for the whole print. Resolume hands an effect its
+  frame premultiplied; the capture now unpremultiplies before the sRGB decode, then
+  weights by alpha (the old code counted coverage twice). Opaque clips print exactly as
+  before, bit for bit.
+- Instant leaves Resolume's OpenGL state as it found it, on load, on every frame and on
+  unload.
+- Loading no longer runs a shell command (3.3 ms, and a quote in the path stopped the
+  log). The log starts when the plugin first sets up its graphics.
+- The cost of a frame is unchanged, except that a repeated draw skips the develop pass.
+
+**macOS, v0.1.2 in Resolume Arena 7.29**: Resolume has only driven it through its REST
+API. It loads, and every one of the six presets is listed under SW Instant and recalls
+exactly the values `presets/arena.json` asks for, read back through the API. Each was
+drawn there as a still on a test picture; none was watched moving, so a print
+developing in Arena, and the fixes above, are proven by the harness, not in Resolume.
+
+There's a [user guide](https://stoatworks-labs.com/software/instant/guide/)
 ([PDF](docs/USER-GUIDE.pdf)) and a [project page](https://stoatworks-labs.com/software/instant/).
 
 ### Measured offline, on macOS
 
 `tools/verify.sh` passes on this Mac (M4 Max, macOS 26.4.1) against a fresh
 universal Release build. It runs every check at **two rasters**, 320×180 and 1280×720,
-and again at 320×180 on Apple's software renderer. In numbers:
+and again at 320×180 on Apple's software renderer. From v0.1.2 it also runs eight of
+the physics checks again at 320×180 the way Resolume clocks a plugin: SetTime in
+milliseconds from where Arena's clock stood (about a day in), the unit left to the
+plugin's vote, every instant drawn three times. In numbers:
 
 | check | result |
 | --- | --- |
@@ -153,20 +225,29 @@ and again at 320×180 on Apple's software renderer. In numbers:
 | `--roller` | whole-pixel (55 and 225 px): the print translates onto itself **exactly** one circumference on; fractional (56.25 and 226.25 px): mark centroids within 0.028 px of stated (bound 1/(8w) = 0.097) |
 | `--take` | the print is identical whether or not the clip changes after the take; resized to 1.5× and back mid-development, the same to **2e-7** |
 | `--meter` | two patch levels print the same to 6e-8, at the stated density of metered mid grey; one past the camera's +3 stops prints darker, as stated |
+| `--repeats` | from v0.1.2: the moving card with a Take and a 1 s Interval, every instant drawn three times against once, in the harness's seconds and on Resolume's voted milliseconds: **0** of 360 draws differ (bound 2^-16), 3 takes against 3, the age equal after every instant; on a stopped clock 30 draws hold the print and a Take pressed among them takes within 8. v0.1.1 on Resolume's clock: 8 of 360 draws differed and it took 4 prints |
+| `--handover` | from v0.1.2: three hosts whose unit is voted (Resolume's milliseconds from 88,113.55 s, seconds from there, milliseconds from 0), drawn once and three times: **one** take in Continuous and in Take mode, and the print's age after 120 frames right to 6.2e-11 film-seconds (tolerance 1e-6). v0.1.1: 2 takes in Continuous, the age off by −4.27 film-seconds, and by +14.9 and +15.2 in Take mode |
+| `--alpha` | from v0.1.2: a keyed still with a half-transparent band prints density for density as the same still with that band opaque at half its light, **0** off (tolerance 5.9e-4); Mix 0 is the input, alpha and all; outside the print colour and alpha are 0. v0.1.1: the half band 0.475 off in density, and the opaque band 0.092 off through the meter |
+| `--glstate` | from v0.1.2: a default host and a dirty one (a texture on each of eight units, unit 2 active, its own program, vertex array and array buffer, blend and scissor on) get every item back from InitGL, six draws and DeInitGL, and the dirty host's picture is the default host's. v0.1.1 left 14 and 44 items changed over the draws, and InitGL the array buffer and vertex array |
+| `--construct` | from v0.1.2: the first constructor takes **16 µs** (bound 1 ms) and makes no log folder; InitGL makes it, through a path with a quote in it. v0.1.1: 3.3 ms, and no log under a quoted path |
+| Resolume's clock | from v0.1.2: `--develop`, `--order`, `--arrhenius`, `--cast`, `--front`, `--roller`, `--take` and `--meter` pass again with `--host-clock ms --repeat 3` at 320×180. v0.1.1 failed 2 of 13 in `--develop` and 6 of 8 in `--arrhenius` |
 | `--negative` | nine perturbed models — one τ for all layers, the front everywhere at once, no temperature law, cyan's τ × 1.1, the roller 2% large, a resize that clears, a capture that follows the clip, no meter, and v0.1.0's one activation energy for every dye (which prints the cold grey blue-cyan) — each **fails** its check |
 | mutation | v0.1.0: one character of the shipped GLSL (`StopDose - dose.y` → `StopDose + dose.y`: development never stops) was caught by `--order` and `--meter`. v0.1.1: `dose.xyz` → `dose.xxz` in the print pass (magenta developing on cyan's dose) was caught by `--arrhenius` alone. Both reverted |
 | `tools/sweep.py` | all **12** controls measurably change the picture (Take under Take mode) |
 | shaders | all six stages, as the plugin assembles them, compile through `glslc`; no GLSL 4.10 reserved word as an identifier |
 | activation energies | yellow's refits from the chart's 40 cells to the committed 67410 J/mol; cyan's and magenta's refit from the cold-green conditions to the committed 103600 and 106850 |
-| `--pipe` | 2.5 frames in, exactly 2 out; an unknown cue refused; a closed stdout and a failed render exit 1; an option cue steps, an event cue fires on its frame |
+| `--pipe` | 2.5 frames in, exactly 2 out; an unknown cue refused; a closed stdout and a failed render exit 1; an option cue steps, an event cue fires on its frame; from v0.1.2, 30 frames drawn three times an instant on Resolume's millisecond clock are byte for byte the frames drawn once (v0.1.1 differed from byte 5735) |
 | the bundle | universal (`x86_64 arm64`), exports `plugMain`, ad-hoc signs; `oxbow` reports `SW Instant` / `IN01` / `effect` and renders 120 frames through `plugMain` |
+| Arena presets | from v0.1.2: the preset XML compiled in is what `presets/arena.json` says (the preset kit's `build . --check`) |
 
 Render cost at the defaults, best of three runs of 60 frames after a warm-up,
-`glFinish` both sides, on a GPU shared with other work: **0.09 ms** at 720p,
-**0.16 ms** at 1080p, **0.64 ms** at 4K (v0.1.1; v0.1.0 measured 0.05, 0.07 and 0.37 on
-a quieter GPU). State held across frames: the capture and two development buffers,
-40 bytes a texel since v0.1.1 (three dye doses and the stop): **35 MB** at 720p,
-**79 MB** at 1080p, **316 MB** at 4K. macOS figures only.
+`glFinish` both sides, on a GPU shared with other work: **0.060 ms** at 720p,
+**0.175 ms** at 1080p, **0.668 ms** at 4K (v0.1.2, whose changes don't touch the cost
+of a frame; v0.1.1 measured 0.09, 0.16 and 0.64, and v0.1.0 0.05, 0.07 and 0.37 on a
+quieter GPU). A repeated draw of an instant skips the develop pass. State held across
+frames: the capture and two development buffers, 40 bytes a texel since v0.1.1 (three
+dye doses and the stop): **35 MB** at 720p, **79 MB** at 1080p, **316 MB** at 4K. macOS
+figures only.
 
 ### In Resolume Arena, on Windows
 
@@ -179,6 +260,8 @@ finished 9.4 s after its take; Temperature read weakly live on v0.1.0's run, and
 gate's thumbnail served the bare clip on five grabs this time), and Mode and Interval
 weren't measured, because they only act at the next take and the next print of a still
 is the same print. Software rendering says nothing about a GPU or about speed.
+
+v0.1.2 on Windows: WINDOWS_PENDING.
 
 ### What filming the release video found
 
@@ -216,14 +299,16 @@ and the cast is as strong as v0.1.0's was. At 24 °C nothing changed.
 
 ### Not done
 
-- **Never loaded into Resolume on macOS.** Everything above was compiled, rendered and
-  measured offline against the real plugin class in a headless CGL context, plus an `oxbow`
-  load.
+- **In Resolume on macOS it's only been driven through Arena's REST API** (above): it
+  loads, and its presets list, recall and draw as stills. Everything in the table was
+  compiled, rendered and measured offline against the real plugin class in a headless CGL
+  context, plus an `oxbow` load. A print developing in Arena's own window, and the v0.1.2
+  fixes in Resolume itself, are unwatched.
 - I've only seen it on Resolume's bundled demo clips through `intest --pipe`, never on camera
   footage.
 - `--cast` checks the hue of Temperature's casts on a neutral grey; how strong they are, and
   the casts Expired and Vintage produce, are judged by eye.
-- No OpenFX port and no presets.
+- No OpenFX port, and no Preset control: the six presets are only in Resolume's own menu.
 
 ## Browser demo
 
@@ -238,6 +323,9 @@ print's layout and every control's law) is a hand port to JavaScript that only a
 checks, and the page says so. Driven frame by frame against `intest --pipe --fps 60` on
 the same input, it agrees to 1/255 on every pixel. Take is a button under the picture.
 It only has generated clips, or your own image or video, which never leaves the page.
+v0.1.2's capture fix for soft edges came across with the shaders; its repeat guard and
+clock hand-over didn't, since the page keeps its own clock and draws each frame once, so
+a Take on a paused page fires at once.
 
 ## Build
 
@@ -264,6 +352,9 @@ clock:
 ./build/intest --list                                  # every control, kind and default
 ./build/intest --develop --order --arrhenius           # each claim, measured
 ./build/intest --front --roller --take --meter
+./build/intest --repeats --handover --alpha --glstate  # repeat draws, the clock switch, soft edges, GL state
+./build/intest --develop --host-clock ms --repeat 3    # any check as Resolume clocks it
+./build/intest --construct                             # alone: it times the first constructor
 ./build/intest --negative                              # and the checks can fail
 ./build/intest --bench                                 # 720p, 1080p, 4K, and the state held
 python3 tools/sweep.py                                 # no control is silently dead
@@ -279,6 +370,12 @@ ffmpeg -i in.mov -f rawvideo -pix_fmt rgba - \
   | ./build/intest --pipe --size 1920x1080 --fps 30 --script cues.txt \
   | ffmpeg -f rawvideo -pix_fmt rgba -s 1920x1080 -i - out.mov
 ```
+
+The presets in Resolume's menu are written by hand in `presets/arena.json`.
+`arena_presets.py build .`, from the fleet's preset kit
+(stoatworks-backend/resolume-presets), turns that into the XML under
+`presets/arena/`, which is committed and compiled into the plugin, and
+`tools/verify.sh` checks it is current.
 
 See [`CLAUDE.md`](CLAUDE.md) for the full command reference and
 [`AGENTS.md`](AGENTS.md) for the model, where each number comes from, and the traps.

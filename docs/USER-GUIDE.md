@@ -14,7 +14,7 @@ spread and the repeating mark of a dirty roller are all just that process doing 
 offline harness rather than captured from Resolume: half a second, two seconds and eleven seconds
 after the take, at 64x.*
 
-> **Before you rely on this:** it's released at **v0.1.1**, and it's still early days. The process is
+> **Before you rely on this:** this is **v0.1.2**, and it's still early days. The process is
 > measured rather than asserted, by a harness that drives the real plugin class and reads each
 > claim back out of what it renders, at two rasters and on a software renderer: each dye layer's
 > density follows its first-order law with the stated time constant (70, 120 and 200 s for cyan,
@@ -28,9 +28,11 @@ after the take, at 64x.*
 > however the clip changes, and survives a resize; and the camera's meter prints two exposures
 > alike. Nine models broken on purpose are each shown to fail their check, and all 12 controls
 > are shown to change the picture. **The checks verify the stated model, not a real print**: most
-> of the chemistry's numbers are assumptions, listed under Where the numbers come from. It has
-> **never been loaded into Resolume on macOS**; there the one host it's run in is the fleet's
-> own test host, `oxbow`, for 120 frames.
+> of the chemistry's numbers are assumptions, listed under Where the numbers come from. On
+> macOS, Resolume has only driven v0.1.2 through Arena's REST API: it loads in Arena 7.29, and
+> its six presets are listed, each recalls exactly, and each was drawn there as a still on a
+> test picture, never watched moving. The fleet's own test host, `oxbow`, has run it for 120
+> frames.
 > On Windows, the v0.1.1 build loads, registers and renders in Resolume Arena 7.27.1 on software
 > rendering (win-lab, Mesa llvmpipe, no GPU), with all 18 host controls matching what the plugin
 > declares, in the fleet's Arena gate (9 of 9 checks, 2026-09-25). The gate's picture is a still:
@@ -39,7 +41,7 @@ after the take, at 64x.*
 > read weakly live on v0.1.0's run, and the gate's thumbnail served the bare clip on five grabs
 > this time), and Mode and Interval weren't measured, because they only act at the next take and
 > the next print of a still is the same print. Software rendering says nothing about a GPU or
-> about speed.
+> about speed. v0.1.2 on Windows: WINDOWS_PENDING.
 > Try it on a spare layer before you put it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
@@ -132,6 +134,20 @@ Speed acts on a print that's developing, so you can take at 1x and speed it up h
 changes nothing once development has stopped. The film's clock is the host's, so pausing the
 composition pauses the print, which a real print wouldn't do.
 
+For the first few frames after it loads, the plugin runs on its own steady clock while it works
+out whether the host counts time in seconds or milliseconds, then it switches to the host's. From
+v0.1.2 that switch is one ordinary frame. Before, in Resolume, it jumped a print about 15
+film-seconds ahead (at 64x) a few frames after the effect loaded, and in Continuous mode it took a
+second print a few frames after the first.
+
+Resolume draws each moment more than once, for its preview, its output and its thumbnails, at the
+same time. From v0.1.2 only the first draw of a moment moves the print on: the others show the same
+print, with no development, no take and no interval, and one press of Take exposes exactly once.
+Before, in the first frames after loading, each extra draw moved the print on a little, so the
+preview and the output could show different prints. The plugin can't tell a stopped clock from a
+moment drawn again until it has seen more than eight draws at one time, so a press of Take while
+Resolume's clock is stopped waits up to eight draws.
+
 **You can't see the bottom-first development.** The reagent front crosses the frame in one
 film-second, and the picture takes about a minute to come through the opacifier, so the bottom of
 a print leads the top by a level or two at most, less than the frame's own shine. The harness
@@ -193,7 +209,8 @@ magenta and yellow.
 ## The Exposure group
 
 **Take** (a button). Exposes a print of the frame on screen now. In Continuous mode it also
-restarts the interval. The take is edge-triggered: one press, one print.
+restarts the interval. The take is edge-triggered: one press, one print, however many times
+Resolume draws the frame (see Speed, above).
 
 **Mode**: **Take** prints only when you press Take (and shows the clip untouched until the first
 press); **Continuous** takes a new print every Interval seconds, the first on the first frame.
@@ -250,6 +267,51 @@ resize, and it restarts nothing.
 
 ---
 
+## Presets in Resolume's preset menu
+
+From v0.1.2, Resolume's own preset menu, the dropdown at the top of the effect's panel, has six
+presets for SW Instant. Instant has no Preset control of its own, so all six are Arena-only. Each
+sets all six look controls, **Film**, **Exposure**, **Temperature**, **Expired**, **Spread** and
+**Dirty Roller**, so recalling one replaces the last one's look completely:
+
+- **Fresh Colour**: the default look. Colour film at 24 °C, fresh, Exposure 0, a full spread and
+  a clean roller. Pick it to get back to the out-of-the-box print.
+- **Cold Room**: the same at 14 °C. Development stops short, so the print comes out paler with a
+  mild green cast (124, 135, 129 on a mid grey, in the table under Temperature), and at 64x it
+  takes 15.1 s to stop rather than 9.4.
+- **Hot Day**: the same at 34 °C. Every layer finishes, sooner, and the print is slightly warm.
+- **Black and White**: Black & White film, otherwise the default look. The preset is called
+  "Black and White" because an ampersand can't go in the name of Arena's preset file; it sets
+  Film to Black & White.
+- **Vintage**: Vintage film, otherwise the default look: slower dyes, a shorter latitude, a warm
+  base stain and weaker cyan, an older, warmer, paler print.
+- **Expired Pack**: colour film with Expired at 0.8 and a Short spread. The paste falls short and
+  dries, so the top corners stay dark where the negative shows through, and the dyes fade towards
+  pink.
+
+`presets/arena.json`, in the source, has the exact names and values; the Film, Exposure and
+Chemistry sections above say what each value does.
+
+The presets leave **Mode**, **Interval** and **Speed** alone, since that's your show's timing, and
+**Border** (your framing), **Mix** and Arena's own Opacity. **Take** is a momentary button, so no
+preset presses it: a preset changes the look, it doesn't take a print. The controls stay live after
+a take, so the print on screen changes with the preset too, except that Temperature only acts while
+a print is still developing.
+
+Speed, Temperature and Interval together decide whether a Continuous print finishes before the
+next one replaces it. At 64x and the default 16 s Interval, film colder than about 12.8 °C
+(Temperature below 0.275) doesn't stop in time. Cold Room, at 14 °C, stops at 15.1 s, just inside.
+
+There's nothing to install. The first time Arena or Avenue loads Instant, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Instant/` (Avenue's own folders in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing. Instant only replaces a preset it wrote and you haven't changed: edit
+one and yours stays, delete one and it stays gone. Delete the whole `SW Instant` folder to get them
+all back, or set the environment variable `STOATWORKS_ARENA_PRESETS=off` to stop it writing
+anything.
+
+---
+
 ## Where the numbers come from
 
 Most of these are choices rather than measurements, so here's where each one comes from.
@@ -284,8 +346,12 @@ Vintage casts, were judged by eye on Resolume's demo clips.
 
 ## How it works
 
-1. **Capture** (at a take). The host's frame, sRGB-decoded and premultiplied by its alpha, into a
-   half-float buffer.
+1. **Capture** (at a take). The host's frame as the light it sends, into a half-float buffer.
+   Resolume hands an effect its frame premultiplied, so the capture divides the colour by its alpha,
+   sRGB-decodes it, then weights it by the alpha (no light from a transparent pixel). Before v0.1.2
+   it decoded the premultiplied colour and multiplied by the alpha again, counting a soft edge's
+   coverage twice, so half-transparent edges of a keyed clip printed too dark and threw the meter
+   off for the whole print. Opaque clips print exactly as they did.
 2. **Meter** (at a take). The capture's luminance over the image window on a 64 × 64 grid,
    averaged to one value; the gain that brings it to mid grey, clamped, plus Exposure.
 3. **Develop** (every frame, every texel). Two doses per texel: the dye dose and the stop dose,
@@ -298,19 +364,25 @@ Vintage casts, were judged by eye on Resolume's demo clips.
 
 Resolume's clock overflows a float, so all time is kept on the CPU in double, and the shaders see
 only the print's age at the frame's start and the frame's length. A frame longer than a quarter of
-a second is clamped, so a stalled host doesn't jump a print to the end. The print survives a
-change of resolution: its buffers are resampled, not cleared.
+a second is clamped, so a stalled host doesn't jump a print to the end, and a second draw of a
+moment already drawn moves nothing (see Speed). The print survives a change of resolution: its
+buffers are resampled, not cleared.
+
+From v0.1.2 Instant gives Resolume's OpenGL state back as it found it, when it loads, on every
+frame and when it unloads.
 
 ---
 
 ## Performance
 
 Measured by the offline harness on an M4 Max at the defaults, best of three, `glFinish` both
-sides, on a GPU shared with other work: 0.089 ms a frame at 1280 × 720, 0.164 at 1920 × 1080 and
-0.635 at 3840 × 2160 (3.8% of a 60 fps frame), holding 35, 79 and 316 MB (the capture and two dose
-buffers, 40 bytes a pixel). Those are v0.1.1's figures. v0.1.0 measured 0.051, 0.071 and 0.37 ms,
-holding 21, 47 and 190 MB at 24 bytes a pixel, on a quieter GPU. A take adds one capture pass and
-the meter. I haven't timed anything inside Resolume, or on Windows.
+sides, on a GPU shared with other work: 0.060 ms a frame at 1280 × 720, 0.175 at 1920 × 1080 and
+0.668 at 3840 × 2160 (4.0% of a 60 fps frame), holding 35, 79 and 316 MB (the capture and two dose
+buffers, 40 bytes a pixel). Those are v0.1.2's figures; nothing in v0.1.2 changed the cost of a
+frame, except that a second draw of a moment already drawn (Resolume's preview, output and
+thumbnails) skips the develop pass. v0.1.1 measured 0.089, 0.164 and 0.635 ms. v0.1.0 measured
+0.051, 0.071 and 0.37 ms, holding 21, 47 and 190 MB at 24 bytes a pixel, on a quieter GPU. A take
+adds one capture pass and the meter. I haven't timed anything inside Resolume, or on Windows.
 
 ---
 
@@ -332,7 +404,22 @@ Temperature. Raise Speed or Interval.
 **Everything outside the print is transparent.** That's the frame floating over the layer below.
 Set Border to 0 for the process full-frame.
 
-**The top corners are dark.** Spread is Short or Uneven, or Expired is up.
+**The top corners are dark.** Spread is Short or Uneven, or Expired is up (the Expired Pack preset
+sets both).
+
+**A keyed clip's soft edges print dark, or its print is metered oddly.** From v0.1.2 they
+shouldn't: the capture used to count a soft edge's alpha twice (see How it works).
+
+**A print jumps ahead, or a second print arrives, a few frames after you add the effect.** From
+v0.1.2 it shouldn't: the moment the plugin switches onto Resolume's clock used to count as a
+quarter of a second. If you still see it, it's a bug worth reporting, with the host and version.
+
+**The preview and the output show different prints.** From v0.1.2 they shouldn't. Resolume draws
+the same moment again for the preview, the output and a thumbnail, and in the first frames each of
+those used to move the print on.
+
+**Resolume stalls for a moment when you add the effect.** From v0.1.2 it shouldn't: loading used to
+start a shell command, 3.3 ms of work.
 
 **SW Instant isn't in the effects browser.** Check the folder under Installing, and that Resolume
 was restarted.
@@ -346,7 +433,10 @@ Windows  %LOCALAPPDATA%\instant\logs\instant.YYYY-MM-DD.log
 ```
 
 It records the GL vendor, renderer and version at load, which pass failed if one did, and the
-host's clock and the unit the plugin decided it's in.
+host's clock and the unit the plugin decided it's in. From v0.1.2 the log starts when the plugin
+first sets up its graphics, not when Resolume creates it (inside Resolume the line about the
+presets can start it a moment earlier), and on macOS a quote in your home folder's name no longer
+stops it being written.
 
 ---
 
@@ -365,13 +455,17 @@ host's clock and the unit the plugin decided it's in.
   did nothing after a take would look broken.
 - **Pausing the host pauses the print.**
 - **No check measures the stop time directly**, only what it causes.
-- **Never loaded into Resolume on macOS.** Everything numeric was compiled, rendered and measured
-  offline against the real plugin class in a headless CGL context, plus an `oxbow` load.
+- **In Resolume, only driven through Arena's REST API.** On macOS, v0.1.2 loads in Arena 7.29 and
+  its six presets are listed, recalled exactly and drawn as stills on a test picture; nobody has
+  watched a print develop in Arena's window. The v0.1.2 fixes are proven by the offline harness,
+  not in Resolume. Everything numeric was compiled, rendered and measured offline against the real
+  plugin class in a headless CGL context, plus an `oxbow` load.
+  v0.1.2 on Windows: WINDOWS_PENDING.
 - **Never seen on camera footage**, only on Resolume's bundled CG loops.
 - **Checked at 320 × 180 and 1280 × 720** in the harness, and only timed at 4K.
 - **Only ever run on an Apple M4 Max**, although the macOS build contains an Intel slice. On
   Windows, see the note at the top of this guide.
-- **No presets and no OpenFX version.**
+- **No Preset control and no OpenFX version**: the six presets are only in Resolume's own menu.
 - **There's a browser demo** at [instant-demo.stoatworks-labs.com](https://instant-demo.stoatworks-labs.com/).
   It's a port to a web page rather than the plugin: the shaders run in WebGL2, and the clock, the
   take and the meter are rewritten in JavaScript. The page lists what it doesn't reproduce.

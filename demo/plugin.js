@@ -72,7 +72,10 @@
  * and each such frame is worth 0 s, so a paused print holds, as it does in a
  * paused host. Restart sends the clock back to 0, which the plugin handles
  * itself: "a host clock that runs backwards restarts the interval and keeps
- * the print".
+ * the print". The plugin's repeat guard and its hand-over at the vote (v0.1.2)
+ * aren't ported: the page draws each instant once and never votes. The one
+ * visible difference: a Take on a paused page fires at once, where the plugin
+ * on a stopped host clock waits up to 8 draws.
  *
  * ------------------------------------------------------------- what is missing
  *
