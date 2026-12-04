@@ -41,7 +41,7 @@ after the take, at 64x.*
 > read weakly live on v0.1.0's run, and the gate's thumbnail served the bare clip on five grabs
 > this time), and Mode and Interval weren't measured, because they only act at the next take and
 > the next print of a still is the same print. Software rendering says nothing about a GPU or
-> about speed. v0.1.2 on Windows: WINDOWS_PENDING.
+> about speed. v0.1.2 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 > Try it on a spare layer before you put it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
@@ -460,7 +460,7 @@ stops it being written.
   watched a print develop in Arena's window. The v0.1.2 fixes are proven by the offline harness,
   not in Resolume. Everything numeric was compiled, rendered and measured offline against the real
   plugin class in a headless CGL context, plus an `oxbow` load.
-  v0.1.2 on Windows: WINDOWS_PENDING.
+  v0.1.2 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 - **Never seen on camera footage**, only on Resolume's bundled CG loops.
 - **Checked at 320 × 180 and 1280 × 720** in the harness, and only timed at 4K.
 - **Only ever run on an Apple M4 Max**, although the macOS build contains an Intel slice. On

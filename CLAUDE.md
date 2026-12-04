@@ -170,7 +170,7 @@ the spread or the meter.
   (`shots`), never checked moving. Everything numeric is measured offline on macOS
   against the real plugin class in a headless CGL context, plus an `oxbow` load. On
   Windows, v0.1.1 passed the fleet's Arena gate (7.27.1, win-lab, 9 of 9, 2026-09-25).
-  v0.1.2 on Windows: WINDOWS_PENDING.
+  v0.1.2 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 - Seen on the synthetic card and on Resolume's bundled demo clips through `--pipe`;
   never on camera footage.
 - No OpenFX port, no Preset control (the six presets are Arena-only).

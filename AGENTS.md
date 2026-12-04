@@ -18,7 +18,7 @@ green, as the manufacturer describes it, by per-layer activation energies (see "
 the cold print goes green"). **v0.1.2**, built 2026-11-29, adds six Arena-native presets and the
 fixes under "Resolume's habits, found for v0.1.2" in the traps (see "v0.1.2: one print an
 instant" at the end). On macOS Resolume has only driven it through its REST API (Arena 7.29:
-the presets listed, recalled and drawn as stills); v0.1.2 on Windows: WINDOWS_PENDING.
+the presets listed, recalled and drawn as stills); v0.1.2 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 Built 2026-09-25 in one session (tranche five, Allan's pick) from the fleet's
 templates and `specs/SPEC-instant.md`: wetplate for the plugin shape, the Take event,
@@ -646,7 +646,7 @@ software renderer. The figures below are 320×180 runs on the GPU unless they sa
   controls present are untested.
 - **Windows** builds in CI (first run green 2026-09-25) and passed the fleet's Arena gate on
   software rendering (v0.1.0 and v0.1.1); never run on a GPU.
-  v0.1.2 on Windows: WINDOWS_PENDING.
+  v0.1.2 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 - **Seen on Resolume's bundled demo clips** (Trinity, Enter5, IntoTheGlow, the tank, Beat
   001) through `--pipe`, never on camera footage — skin, skies, a real scene metered by
   a real camera's rules.
@@ -863,5 +863,5 @@ thrice byte compare on the ms clock; the kit's "Arena presets" step. CI is uncha
 
 **The Mac, in Arena 7.29**: the kit's `check` listed and recalled all six presets exactly
 over REST, and `shots` drew each as a still on a test picture into a contact sheet. Never
-watched moving. v0.1.2 on Windows: WINDOWS_PENDING.
+watched moving. v0.1.2 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 

@@ -6,7 +6,7 @@
 > recalled exactly and drawn there as stills on a test picture, never watched moving. On the
 > Mac it's also been loaded by [oxbow](https://github.com/stoatworks-labs/oxbow), which is a
 > real FFGL host but isn't Resolume. On Windows v0.1.1 loads and renders in Resolume Arena on
-> software rendering; v0.1.2 on Windows: WINDOWS_PENDING.
+> software rendering; v0.1.2 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 > Everything else is measured by an offline harness that drives the real plugin class in a
 > headless GL context on a synthetic clock and reads each claim back out of the picture,
 > with nine negative controls to prove each check can fail. The details are under
@@ -261,7 +261,7 @@ gate's thumbnail served the bare clip on five grabs this time), and Mode and Int
 weren't measured, because they only act at the next take and the next print of a still
 is the same print. Software rendering says nothing about a GPU or about speed.
 
-v0.1.2 on Windows: WINDOWS_PENDING.
+v0.1.2 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 ### What filming the release video found
 
